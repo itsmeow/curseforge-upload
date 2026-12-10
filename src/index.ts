@@ -55,7 +55,7 @@ async function get_requested_game_version_IDs(
 ): Promise<number[]> {
   let requested_game_versions: Array<string> = core
     .getInput("game_versions", { required: false })
-    ?.split(",")
+    .split(",")
     .map((version) => version.trim());
 
   let game_versions: number[] = [];
@@ -70,7 +70,7 @@ async function get_requested_game_version_IDs(
     if (isID(raw_version)) {
       game_versions.push(parseInt(raw_version));
     } else if (raw_version.includes(":")) {
-      let split_version = raw_version.split(":");
+      let split_version = raw_version.split(":").map((part) => part.trim());
       if (
         split_version.length != 2 ||
         !split_version[1] ||
@@ -215,11 +215,11 @@ async function run() {
     const releaseType = core.getInput("release_type", { required: false });
     const relationsString = core.getInput("relations", { required: false });
     const projectRelations: UploadMetadataRelation[] = [];
-    relationsString?.split(",").map((relation) => relation.trim()).forEach((v) => {
+    relationsString.split(",").map((relation) => relation.trim()).forEach((v) => {
       if (!v) {
         return;
       }
-      const projectSplit = v.split(":");
+      const projectSplit = v.split(":").map((part) => part.trim());
       if (projectSplit.length !== 2 || !projectSplit[0] || !projectSplit[1]) {
         core.warning(
           `Project relation '${v}' did not have two segments (in format 'id:relationType'). Skipping.`,
