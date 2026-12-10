@@ -1,5 +1,6 @@
 import * as core from "@actions/core";
 import * as fs from "fs";
+import * as path from "path";
 import { exit } from "process";
 import {
   type GameVersionsAPIResponse,
@@ -282,7 +283,8 @@ async function run() {
     core.debug("Request meta: " + JSON.stringify(metadata));
 
     let formData = new FormData();
-    formData.append("file", fs.createReadStream(filePath));
+    const file = await fs.openAsBlob(filePath);
+    formData.append("file", file, path.basename(filePath));
     formData.append("metadata", JSON.stringify(metadata));
     const response = await handled_fetch(
       `https://${endpoint}.curseforge.com/api/projects/${projectId}/upload-file`,

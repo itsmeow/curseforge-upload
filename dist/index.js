@@ -9385,6 +9385,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 const core = __importStar(__nccwpck_require__(7484));
 const fs = __importStar(__nccwpck_require__(9896));
+const path = __importStar(__nccwpck_require__(6928));
 const process_1 = __nccwpck_require__(932);
 const api_1 = __nccwpck_require__(3012);
 const util_1 = __nccwpck_require__(7346);
@@ -9577,7 +9578,8 @@ async function run() {
         }
         core.debug("Request meta: " + JSON.stringify(metadata));
         let formData = new FormData();
-        formData.append("file", fs.createReadStream(filePath));
+        const file = await fs.openAsBlob(filePath);
+        formData.append("file", file, path.basename(filePath));
         formData.append("metadata", JSON.stringify(metadata));
         const response = await (0, util_1.handled_fetch)(`https://${endpoint}.curseforge.com/api/projects/${projectId}/upload-file`, {
             method: "POST",

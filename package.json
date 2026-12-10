@@ -1,6 +1,6 @@
 {
   "name": "curseforge-upload",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Upload to CurseForge",
   "main": "./dist/index.js",
   "scripts": {
