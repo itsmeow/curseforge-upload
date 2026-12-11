@@ -52,17 +52,19 @@ jobs:
 
 In this example, a file is uploaded with no custom title to project ID 0 in the Minecraft game category, with a dependency on Fabric API and game versions 1.18.1, Java 17, and Fabric loader.
 
-The version in the filepath is not exported by default, so you can add this block to your buildscript to do so (this requires the Ubuntu runner):
+The version in the filepath is not exported by default, so you can add this block to your buildscript to do so:
 
 ```groovy
-exec {
-    commandLine "echo", "##[set-output name=version;]${project.version}";
+def githubOutput = System.getenv("GITHUB_OUTPUT")
+
+if (githubOutput != null) {
+    new File(githubOutput) << "version=${project.version}\n"
 }
 ```
 
 ## Getting an API token
 
-Obtain them here: https://www.curseforge.com/account/api-tokens
+Obtain them here: <https://www.curseforge.com/account/api-tokens>
 
 Add the token to your repository's secrets tab to use it, found under Settings.
 

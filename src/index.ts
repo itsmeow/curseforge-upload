@@ -55,7 +55,8 @@ async function get_requested_game_version_IDs(
 ): Promise<number[]> {
   let requested_game_versions: Array<string> = core
     .getInput("game_versions", { required: false })
-    ?.split(",");
+    .split(",")
+    .map((version) => version.trim());
 
   let game_versions: number[] = [];
   let named_version_pairs: VersionPair[] = [];
@@ -69,7 +70,7 @@ async function get_requested_game_version_IDs(
     if (isID(raw_version)) {
       game_versions.push(parseInt(raw_version));
     } else if (raw_version.includes(":")) {
-      let split_version = raw_version.split(":");
+      let split_version = raw_version.split(":").map((part) => part.trim());
       if (
         split_version.length != 2 ||
         !split_version[1] ||
@@ -129,38 +130,38 @@ async function get_requested_game_version_IDs(
 
   // Find any matching version in the versions list.
   const matching_versions = version_api_data.filter((v) => {
-    // Type ID specified
-    let matching_request = named_version_pairs.find(
+    let matching_requests = named_version_pairs.filter(
       ({ version_id }) => version_id === v.name || version_id === v.slug,
     );
-    if (matching_request === undefined) {
-      // no match was found
+    if (matching_requests.length === 0) {
       return false;
     }
-    let type_request = matching_request.type_id;
-    if (!type_request) {
-      return type_request === null; // explicitly empty type ID means this is a match. Blank should not be possible, so skip.
-    }
-    if (isID(type_request)) {
-      // type ID matches the requested version's type ID?
-      return type_request == v.gameVersionTypeID.toString();
-    }
-    // It's a name, need to look it up...
-    let result = version_type_api_data.filter(
-      (version_type) =>
-        version_type.name == type_request || version_type.slug == type_request,
-    );
-    if (result.length != 1 || !result[0]) {
-      core.setFailed(
-        `Cannot evaluate requested version type '${type_request}' - there were ${result.length} matches from the API (must be exactly 1)`,
+    return matching_requests.some((matching_request) => {
+      let type_request = matching_request.type_id;
+      if (!type_request) {
+        return type_request === null; // explicitly empty type ID means this is a match. Blank should not be possible, so skip.
+      }
+      if (isID(type_request)) {
+        // type ID matches the requested version's type ID?
+        return type_request == v.gameVersionTypeID.toString();
+      }
+      // It's a name, need to look it up...
+      let result = version_type_api_data.filter(
+        (version_type) =>
+          version_type.name == type_request || version_type.slug == type_request,
       );
-      exit(1);
-    }
-    core.debug(
-      "Converted version type '" + type_request + "' to " + result[0].id,
-    );
-    // type ID matches the requested version's type ID (after string lookup)?
-    return result[0].id == v.gameVersionTypeID;
+      if (result.length != 1 || !result[0]) {
+        core.setFailed(
+          `Cannot evaluate requested version type '${type_request}' - there were ${result.length} matches from the API (must be exactly 1)`,
+        );
+        exit(1);
+      }
+      core.debug(
+        "Converted version type '" + type_request + "' to " + result[0].id,
+      );
+      // type ID matches the requested version's type ID (after string lookup)?
+      return result[0].id == v.gameVersionTypeID;
+    });
   });
 
   matching_versions.forEach((v) => {
@@ -214,11 +215,11 @@ async function run() {
     const releaseType = core.getInput("release_type", { required: false });
     const relationsString = core.getInput("relations", { required: false });
     const projectRelations: UploadMetadataRelation[] = [];
-    relationsString.split(",").forEach((v) => {
+    relationsString.split(",").map((relation) => relation.trim()).forEach((v) => {
       if (!v) {
         return;
       }
-      const projectSplit = v.split(":");
+      const projectSplit = v.split(":").map((part) => part.trim());
       if (projectSplit.length !== 2 || !projectSplit[0] || !projectSplit[1]) {
         core.warning(
           `Project relation '${v}' did not have two segments (in format 'id:relationType'). Skipping.`,
