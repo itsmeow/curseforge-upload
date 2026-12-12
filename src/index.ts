@@ -1,7 +1,6 @@
 import * as core from "@actions/core";
 import * as fs from "fs";
 import * as path from "path";
-import { exit } from "process";
 import {
   type GameVersionsAPIResponse,
   type GameVersionTypesAPIResponse,
@@ -104,7 +103,7 @@ function resolve_changelog(input: string): {
       core.setFailed(
         "Changelog file not found or is not a valid file: " + input,
       );
-      exit(1);
+      process.exit(1);
     }
   }
 
@@ -143,7 +142,7 @@ async function get_requested_game_version_IDs(
             split_version +
             " - Valid Format: typeid:versionid",
         );
-        exit(1);
+        process.exit(1);
       }
       named_version_pairs.push({
         type_id: split_version[0] ? split_version[0] : null,
@@ -216,7 +215,7 @@ async function get_requested_game_version_IDs(
         core.setFailed(
           `Cannot evaluate requested version type '${type_request}' - there were ${result.length} matches from the API (must be exactly 1)`,
         );
-        exit(1);
+        process.exit(1);
       }
       core.debug(
         "Converted version type '" + type_request + "' to " + result[0].id,
@@ -239,13 +238,13 @@ async function run() {
     const projectId = core.getInput("project_id", { required: true });
     if (!isID(projectId)) {
       core.setFailed("Invalid project ID! (Must be a positive integer)");
-      exit(1);
+      process.exit(1);
     }
     const endpoint = core.getInput("game_endpoint", { required: true });
     const filePath = core.getInput("file_path", { required: true });
     if (!fs.existsSync(filePath)) {
       core.setFailed("Specified file at " + filePath + " does not exist!");
-      exit(1);
+      process.exit(1);
     }
     const { changelog, inferredType: inferredChangelogType } =
       resolve_changelog(core.getInput("changelog", { required: false }));
@@ -259,7 +258,7 @@ async function run() {
       core.setFailed(
         `Invalid parent file ID '${parentFileIDStr}' - must be a positive integer.`,
       );
-      exit(1);
+      process.exit(1);
     }
     const gameVersions = await get_requested_game_version_IDs(token, endpoint);
     const releaseType = core.getInput("release_type", { required: false });
@@ -297,7 +296,7 @@ async function run() {
       core.setFailed(
         `Invalid release type: ${releaseType} (valid values: "alpha", "beta", "release")`,
       );
-      exit(1);
+      process.exit(1);
     }
     if (
       changelogType != "" &&
@@ -308,7 +307,7 @@ async function run() {
       core.setFailed(
         `Invalid changelog type: ${changelogType} (valid values: "markdown", "html", "text")`,
       );
-      exit(1);
+      process.exit(1);
     }
 
     const metadata: UploadMetadata = {
