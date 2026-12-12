@@ -15,7 +15,7 @@ inputs:
     description: "The path to the file you want to upload"
     required: true
   changelog:
-    description: "The changelog text to put on the file."
+    description: "The changelog text to put on the file, or a path to a changelog file. Relative paths are resolved from GITHUB_WORKSPACE."
     required: false
   changelog_type:
     description: 'The type of the changelog. Allowed values: "text", "html" (aka. WYSIWYG), "markdown".'

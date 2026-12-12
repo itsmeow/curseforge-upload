@@ -49,6 +49,68 @@ interface UploadMetadata {
   };
 }
 
+const changelogFileExtensions = [".md", ".markdown", ".html", ".htm", ".txt"];
+
+function infer_changelog_type(filePath: string): "text" | "html" | "markdown" {
+  const ext = path.extname(filePath).toLowerCase();
+  if (ext === ".md" || ext === ".markdown") {
+    return "markdown";
+  }
+  if (ext === ".html" || ext === ".htm") {
+    return "html";
+  }
+  return "text";
+}
+
+function resolve_changelog(input: string): {
+  changelog: string;
+  inferredType?: "text" | "html" | "markdown";
+} {
+  if (!input) {
+    return { changelog: "" };
+  }
+
+  if (!input.includes("\n")) {
+    const filePath = path.resolve(
+      process.env["GITHUB_WORKSPACE"] || process.cwd(),
+      input,
+    );
+
+    let isFile = false;
+    try {
+      isFile = fs.statSync(filePath).isFile();
+    } catch {
+      isFile = false;
+    }
+
+    if (isFile) {
+      core.debug("Reading changelog from file: " + filePath);
+      const contents = fs.readFileSync(filePath, "utf8");
+
+      if (!contents.trim()) {
+        core.warning("Changelog file is empty: " + filePath);
+      }
+
+      return {
+        changelog: contents,
+        inferredType: infer_changelog_type(filePath),
+      };
+    }
+
+    if (
+      !/\s/.test(input) &&
+      changelogFileExtensions.includes(path.extname(input).toLowerCase())
+    ) {
+      core.setFailed(
+        "Changelog file not found or is not a valid file: " + input,
+      );
+      exit(1);
+    }
+  }
+
+  return { changelog: input };
+}
+
 async function get_requested_game_version_IDs(
   token: string,
   endpoint: string,
@@ -185,7 +247,8 @@ async function run() {
       core.setFailed("Specified file at " + filePath + " does not exist!");
       exit(1);
     }
-    const changelog = core.getInput("changelog", { required: false });
+    const { changelog, inferredType: inferredChangelogType } =
+      resolve_changelog(core.getInput("changelog", { required: false }));
     const changelogType = core.getInput("changelog_type", { required: false });
     let manualRelease: boolean | string | null = core.getInput(
       "manual_release",
@@ -263,7 +326,7 @@ async function run() {
 
     const metadata: UploadMetadata = {
       changelog: changelog || "",
-      changelogType: changelogType || "markdown",
+      changelogType: changelogType || inferredChangelogType || "markdown",
       releaseType: releaseType == "" ? "release" : releaseType,
     };
     if (gameVersions.length > 0) {
