@@ -249,7 +249,23 @@ async function run() {
     const { changelog, inferredType: inferredChangelogType } =
       resolve_changelog(core.getInput("changelog", { required: false }));
     const changelogType = core.getInput("changelog_type", { required: false });
-    const manualRelease = core.getBooleanInput("manual_release");
+    let manualRelease: boolean | string = core.getInput("manual_release", {
+      required: false,
+    });
+    if (typeof manualRelease === "string" && manualRelease) {
+      if (["true", "True", "TRUE"].includes(manualRelease)) {
+        manualRelease = true;
+      } else if (["false", "False", "FALSE"].includes(manualRelease)) {
+        manualRelease = false;
+      } else {
+        core.setFailed(
+          "manual_release must be a valid boolean value (true/false) or be omitted!",
+        );
+        process.exit(1);
+      }
+    } else {
+      manualRelease = false;
+    }
     const displayName = core.getInput("display_name", { required: false });
     const parentFileIDStr = core.getInput("parent_file_id", {
       required: false,
@@ -318,8 +334,8 @@ async function run() {
     if (gameVersions.length > 0) {
       metadata.gameVersions = gameVersions;
     }
-    if (manualRelease) {
-      metadata.isMarkedForManualRelease = true;
+    if (typeof manualRelease === "boolean") {
+      metadata.isMarkedForManualRelease = manualRelease;
     }
     if (displayName) {
       metadata.displayName = displayName;
