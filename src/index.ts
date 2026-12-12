@@ -91,16 +91,18 @@ function resolve_changelog(
 
   if (!isFile) {
     core.setFailed(
-      "Changelog file not found or is not a valid file: " + changelogFile,
+      `Changelog file not found or is not a valid file: ${changelogFile} (resolved to ${filePath})`,
     );
     process.exit(1);
   }
 
-  core.debug("Reading changelog from file: " + filePath);
-  const contents = fs.readFileSync(filePath, "utf8");
+  core.debug(`Reading changelog from file: ${filePath}`);
+  // Remove the UTF-8 BOM (U+FEFF) that some editors add at the beginning of files.
+  // This prevents it from being included in the uploaded changelog and interfering with Markdown parsing.
+  const contents = fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
 
   if (!contents.trim()) {
-    core.warning("Changelog file is empty: " + filePath);
+    core.warning(`Changelog file is empty: ${filePath}`);
   }
 
   return {
@@ -217,7 +219,7 @@ async function get_requested_game_version_IDs(
         process.exit(1);
       }
       core.debug(
-        "Converted version type '" + type_request + "' to " + result[0].id,
+        `Converted version type '${type_request}' to ${result[0].id}`,
       );
       // type ID matches the requested version's type ID (after string lookup)?
       return result[0].id == v.gameVersionTypeID;
@@ -226,7 +228,7 @@ async function get_requested_game_version_IDs(
 
   matching_versions.forEach((v) => {
     game_versions.push(v.id);
-    core.debug("Converted " + v.slug + " to " + v.id);
+    core.debug(`Converted ${v.slug} to ${v.id}`);
   });
   return game_versions;
 }
@@ -349,7 +351,7 @@ async function run() {
     if (projectRelations.length > 0) {
       metadata.relations = { projects: projectRelations };
     }
-    core.debug("Request meta: " + JSON.stringify(metadata));
+    core.debug(`Request meta: ${JSON.stringify(metadata)}`);
 
     let formData = new FormData();
     const file = await fs.openAsBlob(filePath);
