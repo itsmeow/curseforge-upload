@@ -28,17 +28,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - { uses: actions/checkout@v2, with: { fetch-depth: 0 } }
-      - {
-          name: "Set up JDK 17",
-          uses: actions/setup-java@v2,
-          with: { distribution: "adopt", java-version: "17" },
-        }
-      - {
-          name: "Build with Gradle",
-          id: build,
-          run: "chmod +x gradlew && ./gradlew build publish",
-        }
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: "Set up JDK 17"
+        uses: actions/setup-java@v6
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: "Build with Gradle"
+        id: build
+        run: chmod +x gradlew && ./gradlew build publish
+
       - name: "Upload to CurseForge"
         uses: itsmeow/curseforge-upload@v3
         with:

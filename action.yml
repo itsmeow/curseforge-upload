@@ -20,6 +20,7 @@ inputs:
   changelog_type:
     description: 'The type of the changelog. Allowed values: "text", "html" (aka. WYSIWYG), "markdown".'
     required: false
+    default: "markdown"
   display_name:
     description: "The display name for this file. Defaults to the filename."
     required: false
@@ -32,9 +33,11 @@ inputs:
   release_type:
     description: 'The type of this release. Allowed values: "alpha", "beta", "release".'
     required: false
+    default: "release"
   manual_release:
     description: "If this file is marked for manual release (won't be published immediately)."
     required: false
+    default: "false"
   relations:
     description: 'List of projects this file is related to and their relation type. Separate with "," (no quotes). Format: projectslug:relationType - Valid relationTypes are: embeddedLibrary, incompatible, optionalDependency, requiredDependency, and tool'
     required: false

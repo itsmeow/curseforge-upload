@@ -269,7 +269,7 @@ async function run() {
     if (gameVersions.length > 0) {
       metadata.gameVersions = gameVersions;
     }
-    if (manualRelease === true) {
+    if (manualRelease) {
       metadata.isMarkedForManualRelease = true;
     }
     if (displayName) {
