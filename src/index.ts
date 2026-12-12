@@ -1,7 +1,6 @@
 import * as core from "@actions/core";
 import * as fs from "fs";
 import * as path from "path";
-import { exit } from "process";
 import {
   type GameVersionsAPIResponse,
   type GameVersionTypesAPIResponse,
@@ -49,6 +48,69 @@ interface UploadMetadata {
   };
 }
 
+function infer_changelog_type(filePath: string): "text" | "html" | "markdown" {
+  const ext = path.extname(filePath).toLowerCase();
+  if (ext === ".md" || ext === ".markdown") {
+    return "markdown";
+  }
+  if (ext === ".html" || ext === ".htm") {
+    return "html";
+  }
+  return "text";
+}
+
+function resolve_changelog(
+  changelogText: string,
+  changelogFile: string,
+): {
+  changelog: string;
+  inferredType?: "text" | "html" | "markdown";
+} {
+  if (changelogText && changelogFile) {
+    core.setFailed(
+      "The 'changelog' and 'changelog_file' inputs cannot both be provided. Use 'changelog' for raw text or 'changelog_file' for a file path.",
+    );
+    process.exit(1);
+  }
+
+  if (!changelogFile) {
+    return { changelog: changelogText };
+  }
+
+  const filePath = path.resolve(
+    process.env["GITHUB_WORKSPACE"] || process.cwd(),
+    changelogFile,
+  );
+
+  let isFile = false;
+  try {
+    isFile = fs.statSync(filePath).isFile();
+  } catch {
+    isFile = false;
+  }
+
+  if (!isFile) {
+    core.setFailed(
+      `Changelog file not found or is not a valid file: ${changelogFile} (resolved to ${filePath})`,
+    );
+    process.exit(1);
+  }
+
+  core.debug(`Reading changelog from file: ${filePath}`);
+  // Remove the UTF-8 BOM (U+FEFF) that some editors add at the beginning of files.
+  // This prevents it from being included in the uploaded changelog and interfering with Markdown parsing.
+  const contents = fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
+
+  if (!contents.trim()) {
+    core.warning(`Changelog file is empty: ${filePath}`);
+  }
+
+  return {
+    changelog: contents,
+    inferredType: infer_changelog_type(filePath),
+  };
+}
+
 async function get_requested_game_version_IDs(
   token: string,
   endpoint: string,
@@ -81,7 +143,7 @@ async function get_requested_game_version_IDs(
             split_version +
             " - Valid Format: typeid:versionid",
         );
-        exit(1);
+        process.exit(1);
       }
       named_version_pairs.push({
         type_id: split_version[0] ? split_version[0] : null,
@@ -154,10 +216,10 @@ async function get_requested_game_version_IDs(
         core.setFailed(
           `Cannot evaluate requested version type '${type_request}' - there were ${result.length} matches from the API (must be exactly 1)`,
         );
-        exit(1);
+        process.exit(1);
       }
       core.debug(
-        "Converted version type '" + type_request + "' to " + result[0].id,
+        `Converted version type '${type_request}' to ${result[0].id}`,
       );
       // type ID matches the requested version's type ID (after string lookup)?
       return result[0].id == v.gameVersionTypeID;
@@ -166,7 +228,7 @@ async function get_requested_game_version_IDs(
 
   matching_versions.forEach((v) => {
     game_versions.push(v.id);
-    core.debug("Converted " + v.slug + " to " + v.id);
+    core.debug(`Converted ${v.slug} to ${v.id}`);
   });
   return game_versions;
 }
@@ -177,29 +239,37 @@ async function run() {
     const projectId = core.getInput("project_id", { required: true });
     if (!isID(projectId)) {
       core.setFailed("Invalid project ID! (Must be a positive integer)");
-      exit(1);
+      process.exit(1);
     }
     const endpoint = core.getInput("game_endpoint", { required: true });
     const filePath = core.getInput("file_path", { required: true });
     if (!fs.existsSync(filePath)) {
       core.setFailed("Specified file at " + filePath + " does not exist!");
-      exit(1);
+      process.exit(1);
     }
-    const changelog = core.getInput("changelog", { required: false });
+    const changelogText = core.getInput("changelog", { required: false });
+    const changelogFile = core.getInput("changelog_file", {
+      required: false,
+    });
+    const { changelog, inferredType: inferredChangelogType } =
+      resolve_changelog(changelogText, changelogFile);
     const changelogType = core.getInput("changelog_type", { required: false });
-    let manualRelease: boolean | string | null = core.getInput(
-      "manual_release",
-      { required: false },
-    );
+    let manualRelease: boolean | string = core.getInput("manual_release", {
+      required: false,
+    });
     if (manualRelease) {
       if (["true", "True", "TRUE"].includes(manualRelease)) {
         manualRelease = true;
-      } else if (!["false", "False", "FALSE"].includes(manualRelease)) {
+      } else if (["false", "False", "FALSE"].includes(manualRelease)) {
+        manualRelease = false;
+      } else {
         core.setFailed(
           "manual_release must be a valid boolean value (true/false) or be omitted!",
         );
-        exit(1);
+        process.exit(1);
       }
+    } else {
+      manualRelease = false;
     }
     const displayName = core.getInput("display_name", { required: false });
     const parentFileIDStr = core.getInput("parent_file_id", {
@@ -209,7 +279,7 @@ async function run() {
       core.setFailed(
         `Invalid parent file ID '${parentFileIDStr}' - must be a positive integer.`,
       );
-      exit(1);
+      process.exit(1);
     }
     const gameVersions = await get_requested_game_version_IDs(token, endpoint);
     const releaseType = core.getInput("release_type", { required: false });
@@ -247,7 +317,7 @@ async function run() {
       core.setFailed(
         `Invalid release type: ${releaseType} (valid values: "alpha", "beta", "release")`,
       );
-      exit(1);
+      process.exit(1);
     }
     if (
       changelogType != "" &&
@@ -258,19 +328,19 @@ async function run() {
       core.setFailed(
         `Invalid changelog type: ${changelogType} (valid values: "markdown", "html", "text")`,
       );
-      exit(1);
+      process.exit(1);
     }
 
     const metadata: UploadMetadata = {
       changelog: changelog || "",
-      changelogType: changelogType || "markdown",
+      changelogType: changelogType || inferredChangelogType || "markdown",
       releaseType: releaseType == "" ? "release" : releaseType,
     };
     if (gameVersions.length > 0) {
       metadata.gameVersions = gameVersions;
     }
-    if (manualRelease === true) {
-      metadata.isMarkedForManualRelease = true;
+    if (typeof manualRelease === "boolean") {
+      metadata.isMarkedForManualRelease = manualRelease;
     }
     if (displayName) {
       metadata.displayName = displayName;
@@ -281,7 +351,7 @@ async function run() {
     if (projectRelations.length > 0) {
       metadata.relations = { projects: projectRelations };
     }
-    core.debug("Request meta: " + JSON.stringify(metadata));
+    core.debug(`Request meta: ${JSON.stringify(metadata)}`);
 
     let formData = new FormData();
     const file = await fs.openAsBlob(filePath);
