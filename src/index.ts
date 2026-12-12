@@ -250,20 +250,7 @@ async function run() {
     const { changelog, inferredType: inferredChangelogType } =
       resolve_changelog(core.getInput("changelog", { required: false }));
     const changelogType = core.getInput("changelog_type", { required: false });
-    let manualRelease: boolean | string | null = core.getInput(
-      "manual_release",
-      { required: false },
-    );
-    if (manualRelease) {
-      if (["true", "True", "TRUE"].includes(manualRelease)) {
-        manualRelease = true;
-      } else if (!["false", "False", "FALSE"].includes(manualRelease)) {
-        core.setFailed(
-          "manual_release must be a valid boolean value (true/false) or be omitted!",
-        );
-        exit(1);
-      }
-    }
+    const manualRelease = core.getBooleanInput("manual_release");
     const displayName = core.getInput("display_name", { required: false });
     const parentFileIDStr = core.getInput("parent_file_id", {
       required: false,
