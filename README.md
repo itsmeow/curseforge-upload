@@ -14,10 +14,24 @@ An action for interacting with the [CurseForge file upload API](https://support.
 | release_type   | The type of this release. Allowed values: `alpha`, `beta`, `release`.                                                                                                                                                                                                          | `release`     | ❌       |
 | manual_release | If this file is marked for manual release (won't be published immediately).                                                                                                                                                                                                    | `false`       | ❌       |
 | display_name   | The display name for this file.                                                                                                                                                                                                                                                | Filename      | ❌       |
-| changelog      | The changelog text to put on the file, or a path to a changelog file. Relative paths are resolved from `GITHUB_WORKSPACE`.                                                                                                                                                     |               | ❌       |
-| changelog_type | The type of the changelog. Allowed values: `text`, `html` (aka. WYSIWYG), `markdown`.                                                                                                                                                                                          | `markdown`    | ❌       |
+| changelog      | Raw changelog text.                                                                                                                                                                                                                                                            | N/A           | ❌       |
+| changelog_file | Path to a changelog file. Relative paths use GITHUB_WORKSPACE.                                                                                                                                                                                                                 | N/A           | ❌       |
+| changelog_type | The type of the changelog. Allowed values: `text`, `html` (aka. WYSIWYG), `markdown`. Automatically inferred from the file extension when omitted.                                                                                                                             | N/A           | ❌       |
 | relations      | List of projects this file is related to and their relation type. Separate with commas. Format: `projectslug:relationType` (slug is found in project URL) - Valid relationTypes are: `embeddedLibrary`, `incompatible`, `optionalDependency`, `requiredDependency`, and `tool` | []            | ❌       |
 | parent_file_id | The id of the parent file to put this file under. (File IDs are integers, found in the URL)                                                                                                                                                                                    | None          | ❌       |
+
+You can provide changelog content in two ways:
+
+- `changelog`: Pass the changelog directly as text.
+- `changelog_file`: Provide a path to a file containing the changelog.
+
+Only one of these inputs can be used at a time. Relative file paths are resolved from `GITHUB_WORKSPACE`.
+
+When using `changelog_file`, the changelog type is automatically inferred from its extension:
+
+- `.md` / `.markdown`: Markdown
+- `.html` / `.htm`: HTML
+- Other extensions: Text
 
 ## Example Workflow
 
@@ -47,6 +61,7 @@ jobs:
         with:
           file_path: "build/libs/examplemod-${{ steps.build.outputs.version }}.jar"
           game_endpoint: "minecraft"
+          changelog_file: "CHANGELOG.md"
           relations: "fabric-api:requiredDependency"
           game_versions: "Minecraft 1.18:1.18.1,Java 17,Fabric"
           project_id: "0"

@@ -48,8 +48,6 @@ interface UploadMetadata {
   };
 }
 
-const changelogFileExtensions = [".md", ".markdown", ".html", ".htm", ".txt"];
-
 function infer_changelog_type(filePath: string): "text" | "html" | "markdown" {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === ".md" || ext === ".markdown") {
@@ -61,53 +59,54 @@ function infer_changelog_type(filePath: string): "text" | "html" | "markdown" {
   return "text";
 }
 
-function resolve_changelog(input: string): {
+function resolve_changelog(
+  changelogText: string,
+  changelogFile: string,
+): {
   changelog: string;
   inferredType?: "text" | "html" | "markdown";
 } {
-  if (!input) {
-    return { changelog: "" };
-  }
-
-  if (!input.includes("\n")) {
-    const filePath = path.resolve(
-      process.env["GITHUB_WORKSPACE"] || process.cwd(),
-      input,
+  if (changelogText && changelogFile) {
+    core.setFailed(
+      "The 'changelog' and 'changelog_file' inputs cannot both be provided. Use 'changelog' for raw text or 'changelog_file' for a file path.",
     );
-
-    let isFile = false;
-    try {
-      isFile = fs.statSync(filePath).isFile();
-    } catch {
-      isFile = false;
-    }
-
-    if (isFile) {
-      core.debug("Reading changelog from file: " + filePath);
-      const contents = fs.readFileSync(filePath, "utf8");
-
-      if (!contents.trim()) {
-        core.warning("Changelog file is empty: " + filePath);
-      }
-
-      return {
-        changelog: contents,
-        inferredType: infer_changelog_type(filePath),
-      };
-    }
-
-    if (
-      !/\s/.test(input) &&
-      changelogFileExtensions.includes(path.extname(input).toLowerCase())
-    ) {
-      core.setFailed(
-        "Changelog file not found or is not a valid file: " + input,
-      );
-      process.exit(1);
-    }
+    process.exit(1);
   }
 
-  return { changelog: input };
+  if (!changelogFile) {
+    return { changelog: changelogText };
+  }
+
+  const filePath = path.resolve(
+    process.env["GITHUB_WORKSPACE"] || process.cwd(),
+    changelogFile,
+  );
+
+  let isFile = false;
+  try {
+    isFile = fs.statSync(filePath).isFile();
+  } catch {
+    isFile = false;
+  }
+
+  if (!isFile) {
+    core.setFailed(
+      "Changelog file not found or is not a valid file: " + changelogFile,
+    );
+    process.exit(1);
+  }
+
+  core.debug("Reading changelog from file: " + filePath);
+  const contents = fs.readFileSync(filePath, "utf8");
+
+  if (!contents.trim()) {
+    core.warning("Changelog file is empty: " + filePath);
+  }
+
+  return {
+    changelog: contents,
+    inferredType: infer_changelog_type(filePath),
+  };
 }
 
 async function get_requested_game_version_IDs(
@@ -246,13 +245,17 @@ async function run() {
       core.setFailed("Specified file at " + filePath + " does not exist!");
       process.exit(1);
     }
+    const changelogText = core.getInput("changelog", { required: false });
+    const changelogFile = core.getInput("changelog_file", {
+      required: false,
+    });
     const { changelog, inferredType: inferredChangelogType } =
-      resolve_changelog(core.getInput("changelog", { required: false }));
+      resolve_changelog(changelogText, changelogFile);
     const changelogType = core.getInput("changelog_type", { required: false });
     let manualRelease: boolean | string = core.getInput("manual_release", {
       required: false,
     });
-    if (typeof manualRelease === "string" && manualRelease) {
+    if (manualRelease) {
       if (["true", "True", "TRUE"].includes(manualRelease)) {
         manualRelease = true;
       } else if (["false", "False", "FALSE"].includes(manualRelease)) {

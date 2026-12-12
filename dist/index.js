@@ -9395,7 +9395,6 @@ const validRelationTypes = [
     "requiredDependency",
     "tool",
 ];
-const changelogFileExtensions = [".md", ".markdown", ".html", ".htm", ".txt"];
 function infer_changelog_type(filePath) {
     const ext = path.extname(filePath).toLowerCase();
     if (ext === ".md" || ext === ".markdown") {
@@ -9406,37 +9405,35 @@ function infer_changelog_type(filePath) {
     }
     return "text";
 }
-function resolve_changelog(input) {
-    if (!input) {
-        return { changelog: "" };
+function resolve_changelog(changelogText, changelogFile) {
+    if (changelogText && changelogFile) {
+        core.setFailed("The 'changelog' and 'changelog_file' inputs cannot both be provided. Use 'changelog' for raw text or 'changelog_file' for a file path.");
+        process.exit(1);
     }
-    if (!input.includes("\n")) {
-        const filePath = path.resolve(process.env["GITHUB_WORKSPACE"] || process.cwd(), input);
-        let isFile = false;
-        try {
-            isFile = fs.statSync(filePath).isFile();
-        }
-        catch {
-            isFile = false;
-        }
-        if (isFile) {
-            core.debug("Reading changelog from file: " + filePath);
-            const contents = fs.readFileSync(filePath, "utf8");
-            if (!contents.trim()) {
-                core.warning("Changelog file is empty: " + filePath);
-            }
-            return {
-                changelog: contents,
-                inferredType: infer_changelog_type(filePath),
-            };
-        }
-        if (!/\s/.test(input) &&
-            changelogFileExtensions.includes(path.extname(input).toLowerCase())) {
-            core.setFailed("Changelog file not found or is not a valid file: " + input);
-            process.exit(1);
-        }
+    if (!changelogFile) {
+        return { changelog: changelogText };
     }
-    return { changelog: input };
+    const filePath = path.resolve(process.env["GITHUB_WORKSPACE"] || process.cwd(), changelogFile);
+    let isFile = false;
+    try {
+        isFile = fs.statSync(filePath).isFile();
+    }
+    catch {
+        isFile = false;
+    }
+    if (!isFile) {
+        core.setFailed("Changelog file not found or is not a valid file: " + changelogFile);
+        process.exit(1);
+    }
+    core.debug("Reading changelog from file: " + filePath);
+    const contents = fs.readFileSync(filePath, "utf8");
+    if (!contents.trim()) {
+        core.warning("Changelog file is empty: " + filePath);
+    }
+    return {
+        changelog: contents,
+        inferredType: infer_changelog_type(filePath),
+    };
 }
 async function get_requested_game_version_IDs(token, endpoint) {
     let requested_game_versions = core
@@ -9542,9 +9539,30 @@ async function run() {
             core.setFailed("Specified file at " + filePath + " does not exist!");
             process.exit(1);
         }
-        const { changelog, inferredType: inferredChangelogType } = resolve_changelog(core.getInput("changelog", { required: false }));
+        const changelogText = core.getInput("changelog", { required: false });
+        const changelogFile = core.getInput("changelog_file", {
+            required: false,
+        });
+        const { changelog, inferredType: inferredChangelogType } = resolve_changelog(changelogText, changelogFile);
         const changelogType = core.getInput("changelog_type", { required: false });
-        const manualRelease = core.getBooleanInput("manual_release");
+        let manualRelease = core.getInput("manual_release", {
+            required: false,
+        });
+        if (manualRelease) {
+            if (["true", "True", "TRUE"].includes(manualRelease)) {
+                manualRelease = true;
+            }
+            else if (["false", "False", "FALSE"].includes(manualRelease)) {
+                manualRelease = false;
+            }
+            else {
+                core.setFailed("manual_release must be a valid boolean value (true/false) or be omitted!");
+                process.exit(1);
+            }
+        }
+        else {
+            manualRelease = false;
+        }
         const displayName = core.getInput("display_name", { required: false });
         const parentFileIDStr = core.getInput("parent_file_id", {
             required: false,
@@ -9598,8 +9616,8 @@ async function run() {
         if (gameVersions.length > 0) {
             metadata.gameVersions = gameVersions;
         }
-        if (manualRelease) {
-            metadata.isMarkedForManualRelease = true;
+        if (typeof manualRelease === "boolean") {
+            metadata.isMarkedForManualRelease = manualRelease;
         }
         if (displayName) {
             metadata.displayName = displayName;

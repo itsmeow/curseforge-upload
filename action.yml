@@ -15,12 +15,14 @@ inputs:
     description: "The path to the file you want to upload"
     required: true
   changelog:
-    description: "The changelog text to put on the file, or a path to a changelog file. Relative paths are resolved from GITHUB_WORKSPACE."
+    description: "The changelog text to put on the file."
+    required: false
+  changelog_file:
+    description: "Path to a file containing changelog text. Relative paths are resolved from GITHUB_WORKSPACE."
     required: false
   changelog_type:
-    description: 'The type of the changelog. Allowed values: "text", "html" (aka. WYSIWYG), "markdown".'
+    description: 'The type of the changelog. Allowed values: "text", "html" (aka. WYSIWYG), "markdown". If omitted, inferred from the file extension or defaults to markdown.'
     required: false
-    default: "markdown"
   display_name:
     description: "The display name for this file. Defaults to the filename."
     required: false
