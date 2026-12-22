@@ -10,7 +10,7 @@ An action for interacting with the [CurseForge file upload API](https://support.
 | project_id     | Project id (numerical) to upload file to. You can get the numerical ID from the sidebar on a project page.                                                                                                                                                                     | N/A           | ✅       |
 | game_endpoint  | The game subdomain of curseforge.com where the upload request will be made. (`minecraft`, `bukkit`, `kerbal`, etc.)                                                                                                                                                            | N/A           | ✅       |
 | file_path      | The path to the file you want to upload.                                                                                                                                                                                                                                       | N/A           | ✅       |
-| game_versions  | The game version IDs to select on this file. Separate IDs with commas. See README for more info.                                                                                                                                                                               | []            | ❌       |
+| game_versions  | The game version IDs to select on this file. Separate IDs with commas. See README for more info. Some CurseForge games require an Environment to be selected. If that's the case, this field must contain "Environment:Server" or "Environment:Client".                        | []            | ⚠️       |
 | release_type   | The type of this release. Allowed values: `alpha`, `beta`, `release`.                                                                                                                                                                                                          | `release`     | ❌       |
 | manual_release | If this file is marked for manual release (won't be published immediately).                                                                                                                                                                                                    | `false`       | ❌       |
 | display_name   | The display name for this file.                                                                                                                                                                                                                                                | Filename      | ❌       |
@@ -63,7 +63,7 @@ jobs:
           game_endpoint: "minecraft"
           changelog_file: "CHANGELOG.md"
           relations: "fabric-api:requiredDependency"
-          game_versions: "Minecraft 1.18:1.18.1,Java 17,Fabric"
+          game_versions: "Minecraft 1.18:1.18.1,Java 17,Fabric,environment:server"
           project_id: "0"
           token: "${{ secrets.CF_API_TOKEN }}"
 ```
@@ -88,7 +88,7 @@ Add the token to your repository's secrets tab to use it, found under Settings.
 
 ## Game Version IDs Explained
 
-You **MUST** namespace Minecraft version IDs as there are duplicates in the system for Bukkit.
+You **MUST** namespace Minecraft version IDs as there are duplicates in the system for Bukkit. Additionally, Minecraft requires an "Environment" namespaced version to be selected (`environment:server` or `environment:client`).
 
 ### API Method
 
