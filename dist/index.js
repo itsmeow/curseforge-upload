@@ -9386,7 +9386,6 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 const core = __importStar(__nccwpck_require__(7484));
 const fs = __importStar(__nccwpck_require__(9896));
 const path = __importStar(__nccwpck_require__(6928));
-const process_1 = __nccwpck_require__(932);
 const api_1 = __nccwpck_require__(3012);
 const util_1 = __nccwpck_require__(7346);
 const validRelationTypes = [
@@ -9396,6 +9395,48 @@ const validRelationTypes = [
     "requiredDependency",
     "tool",
 ];
+function infer_changelog_type(filePath) {
+    const ext = path.extname(filePath).toLowerCase();
+    if (ext === ".md" || ext === ".markdown") {
+        return "markdown";
+    }
+    if (ext === ".html" || ext === ".htm") {
+        return "html";
+    }
+    return "text";
+}
+function resolve_changelog(changelogText, changelogFile) {
+    if (changelogText && changelogFile) {
+        core.setFailed("The 'changelog' and 'changelog_file' inputs cannot both be provided. Use 'changelog' for raw text or 'changelog_file' for a file path.");
+        process.exit(1);
+    }
+    if (!changelogFile) {
+        return { changelog: changelogText };
+    }
+    const filePath = path.resolve(process.env["GITHUB_WORKSPACE"] || process.cwd(), changelogFile);
+    let isFile = false;
+    try {
+        isFile = fs.statSync(filePath).isFile();
+    }
+    catch {
+        isFile = false;
+    }
+    if (!isFile) {
+        core.setFailed(`Changelog file not found or is not a valid file: ${changelogFile} (resolved to ${filePath})`);
+        process.exit(1);
+    }
+    core.debug(`Reading changelog from file: ${filePath}`);
+    // Remove the UTF-8 BOM (U+FEFF) that some editors add at the beginning of files.
+    // This prevents it from being included in the uploaded changelog and interfering with Markdown parsing.
+    const contents = fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
+    if (!contents.trim()) {
+        core.warning(`Changelog file is empty: ${filePath}`);
+    }
+    return {
+        changelog: contents,
+        inferredType: infer_changelog_type(filePath),
+    };
+}
 async function get_requested_game_version_IDs(token, endpoint) {
     let requested_game_versions = core
         .getInput("game_versions", { required: false })
@@ -9419,7 +9460,7 @@ async function get_requested_game_version_IDs(token, endpoint) {
                 core.setFailed("Invalid game version type id pair: " +
                     split_version +
                     " - Valid Format: typeid:versionid");
-                (0, process_1.exit)(1);
+                process.exit(1);
             }
             named_version_pairs.push({
                 type_id: split_version[0] ? split_version[0] : null,
@@ -9473,16 +9514,16 @@ async function get_requested_game_version_IDs(token, endpoint) {
             let result = version_type_api_data.filter((version_type) => version_type.name == type_request || version_type.slug == type_request);
             if (result.length != 1 || !result[0]) {
                 core.setFailed(`Cannot evaluate requested version type '${type_request}' - there were ${result.length} matches from the API (must be exactly 1)`);
-                (0, process_1.exit)(1);
+                process.exit(1);
             }
-            core.debug("Converted version type '" + type_request + "' to " + result[0].id);
+            core.debug(`Converted version type '${type_request}' to ${result[0].id}`);
             // type ID matches the requested version's type ID (after string lookup)?
             return result[0].id == v.gameVersionTypeID;
         });
     });
     matching_versions.forEach((v) => {
         game_versions.push(v.id);
-        core.debug("Converted " + v.slug + " to " + v.id);
+        core.debug(`Converted ${v.slug} to ${v.id}`);
     });
     return game_versions;
 }
@@ -9492,25 +9533,37 @@ async function run() {
         const projectId = core.getInput("project_id", { required: true });
         if (!(0, util_1.isID)(projectId)) {
             core.setFailed("Invalid project ID! (Must be a positive integer)");
-            (0, process_1.exit)(1);
+            process.exit(1);
         }
         const endpoint = core.getInput("game_endpoint", { required: true });
         const filePath = core.getInput("file_path", { required: true });
         if (!fs.existsSync(filePath)) {
             core.setFailed("Specified file at " + filePath + " does not exist!");
-            (0, process_1.exit)(1);
+            process.exit(1);
         }
-        const changelog = core.getInput("changelog", { required: false });
+        const changelogText = core.getInput("changelog", { required: false });
+        const changelogFile = core.getInput("changelog_file", {
+            required: false,
+        });
+        const { changelog, inferredType: inferredChangelogType } = resolve_changelog(changelogText, changelogFile);
         const changelogType = core.getInput("changelog_type", { required: false });
-        let manualRelease = core.getInput("manual_release", { required: false });
+        let manualRelease = core.getInput("manual_release", {
+            required: false,
+        });
         if (manualRelease) {
             if (["true", "True", "TRUE"].includes(manualRelease)) {
                 manualRelease = true;
             }
-            else if (!["false", "False", "FALSE"].includes(manualRelease)) {
-                core.setFailed("manual_release must be a valid boolean value (true/false) or be omitted!");
-                (0, process_1.exit)(1);
+            else if (["false", "False", "FALSE"].includes(manualRelease)) {
+                manualRelease = false;
             }
+            else {
+                core.setFailed("manual_release must be a valid boolean value (true/false) or be omitted!");
+                process.exit(1);
+            }
+        }
+        else {
+            manualRelease = false;
         }
         const displayName = core.getInput("display_name", { required: false });
         const parentFileIDStr = core.getInput("parent_file_id", {
@@ -9518,7 +9571,7 @@ async function run() {
         });
         if (parentFileIDStr && !(0, util_1.isID)(parentFileIDStr)) {
             core.setFailed(`Invalid parent file ID '${parentFileIDStr}' - must be a positive integer.`);
-            (0, process_1.exit)(1);
+            process.exit(1);
         }
         const gameVersions = await get_requested_game_version_IDs(token, endpoint);
         const releaseType = core.getInput("release_type", { required: false });
@@ -9548,25 +9601,25 @@ async function run() {
             releaseType != "beta" &&
             releaseType != "release") {
             core.setFailed(`Invalid release type: ${releaseType} (valid values: "alpha", "beta", "release")`);
-            (0, process_1.exit)(1);
+            process.exit(1);
         }
         if (changelogType != "" &&
             changelogType != "markdown" &&
             changelogType != "html" &&
             changelogType != "text") {
             core.setFailed(`Invalid changelog type: ${changelogType} (valid values: "markdown", "html", "text")`);
-            (0, process_1.exit)(1);
+            process.exit(1);
         }
         const metadata = {
             changelog: changelog || "",
-            changelogType: changelogType || "markdown",
+            changelogType: changelogType || inferredChangelogType || "markdown",
             releaseType: releaseType == "" ? "release" : releaseType,
         };
         if (gameVersions.length > 0) {
             metadata.gameVersions = gameVersions;
         }
-        if (manualRelease === true) {
-            metadata.isMarkedForManualRelease = true;
+        if (typeof manualRelease === "boolean") {
+            metadata.isMarkedForManualRelease = manualRelease;
         }
         if (displayName) {
             metadata.displayName = displayName;
@@ -9577,7 +9630,7 @@ async function run() {
         if (projectRelations.length > 0) {
             metadata.relations = { projects: projectRelations };
         }
-        core.debug("Request meta: " + JSON.stringify(metadata));
+        core.debug(`Request meta: ${JSON.stringify(metadata)}`);
         let formData = new FormData();
         const file = await fs.openAsBlob(filePath);
         formData.append("file", file, path.basename(filePath));
